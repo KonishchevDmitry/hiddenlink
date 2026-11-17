@@ -292,15 +292,11 @@ impl ServerConnection {
         let flags = ConnectionFlags::from_bits(raw_flags).ok_or_else(|| format!(
             "Invalid connection flags: {raw_flags:08b}"))?;
 
-        let name = String::from_utf8(raw_name.into())
-            .ok().and_then(|name| {
-                if name.is_empty() || name.trim() != name || !name.chars().all(|c| {
+        let name = String::from_utf8(raw_name.into()).ok()
+            .filter(|name| {
+                !name.is_empty() && name.trim() == name && name.chars().all(|c| {
                     c.is_ascii_alphanumeric() || c.is_ascii_punctuation() || c == ' '
-                }) {
-                    None
-                } else {
-                    Some(name)
-                }
+                })
             })
             .ok_or_else(|| format!("Got an invalid connection name: {:?}", String::from_utf8_lossy(raw_name)))?;
 

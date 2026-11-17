@@ -39,10 +39,13 @@ impl Tunnel {
         let recv_time = start_time.elapsed();
 
         self.recv_time.inc_by(recv_time.as_secs_f64());
-        Ok(result.map_err(|e| format!("Failed to read from tun device: {e}"))?)
+        let size = result.map_err(|e| format!(
+            "Failed to read from tun device: {e}"))?.len();
+
+        Ok(size)
     }
 
-    pub async fn send(&self, buf: &[u8]) -> GenericResult<usize> {
+    pub async fn send(&self, buf: &[u8]) -> GenericResult<()> {
         let start_time = Instant::now();
         let result = self.tun.send(buf).await;
         let send_time = start_time.elapsed();
