@@ -1,13 +1,22 @@
-#!/usr/bin/env bash
+#!/usr/bin/env -S bash -eu
 #
 # Deploys service in devel mode
 #
 
-set -eu
 cd "$(dirname "$(realpath "$0")")/.."
-
 target=x86_64-unknown-linux-musl
-cargo build --release --target "$target"
+
+(
+    if [ "$(uname)" = Darwin ]; then
+        gcc=x86_64-linux-musl-gcc
+        gcc_sysroot="$("$gcc" -print-sysroot)"
+
+        export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER="$gcc"
+        export BINDGEN_EXTRA_CLANG_ARGS_x86_64_unknown_linux_musl="--sysroot=$gcc_sysroot"
+    fi
+
+    cargo build --release --target "$target"
+)
 
 declare -A hosts=(
     [server.lan]=hiddenlink
