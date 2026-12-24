@@ -52,13 +52,19 @@ impl<'a, C: AsyncRead + AsyncWrite> ProxiedConnection<'a, C> {
 
         let upstream_connection: Box<dyn UpstreamConnection> = match spec.tls {
             Some(tls) => {
-                let domain = DnsName::try_from(tls.domain.as_str()).map_err(|_| format!(
-                    "Invalid DNS name: {:?}", tls.domain))?.to_owned();
+                let domain = ServerName::DnsName(
+                    DnsName::try_from(tls.domain.as_str()).map_err(|_| format!(
+                        "Invalid DNS name: {:?}", tls.domain))?.to_owned()
+                );
+                let is_http2_connection = tls.client_config.alpn_protocols.as_slice() == [http::ALPN_HTTP2];
 
-                let domain = ServerName::DnsName(domain);
                 let upstream_tls_connection = TlsConnector::from(tls.client_config)
                     .connect(domain, upstream_tcp_connection).await
                     .map_err(|e| format!("TLS handshake failed: {e}"))?;
+
+                if is_http2_connection && upstream_tls_connection.get_ref().1.alpn_protocol() != Some(http::ALPN_HTTP2) {
+                    return Err!("Upstream hasn't negotiated HTTP/2 via ALPN");
+                }
 
                 Box::new(upstream_tls_connection)
             },
