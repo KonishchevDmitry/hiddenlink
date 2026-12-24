@@ -29,8 +29,8 @@ use crate::tunnel::Tunnel;
 pub struct HttpClientTransportConfig {
     endpoint: String,
 
-    #[validate(non_control_character)]
-    #[validate(length(min = "hiddenlink::MIN_SECRET_LEN"))]
+    #[validate(non_control_character(message = "Secret must not contain control characters"))]
+    #[validate(length(min = "hiddenlink::MIN_SECRET_LEN", message = "Secret is too short"))]
     secret: String,
 
     #[serde(default="HttpClientTransportConfig::default_direction")]

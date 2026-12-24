@@ -39,6 +39,7 @@ pub struct HttpServerTransportConfig {
     #[serde(default)]
     additional_domains: Vec<TlsDomainConfig>,
 
+    #[validate(nested)]
     upstreams: UpstreamsConfig,
 }
 

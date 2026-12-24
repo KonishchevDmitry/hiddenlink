@@ -14,15 +14,19 @@ use crate::protocols::trojan::{self, TrojanConfig};
 #[serde(deny_unknown_fields)]
 pub struct UpstreamsConfig {
     pub http: HttpUpstreamConfig,
+
+    #[validate(nested)]
     pub trojan: Option<TrojanConfig>,
+
+    #[validate(nested)]
     pub hiddenlink: HiddenlinkConfig,
 }
 
 #[derive(Clone, Serialize, Deserialize, Validate)]
 #[serde(deny_unknown_fields)]
 pub struct HiddenlinkConfig {
-    #[validate(non_control_character)]
-    #[validate(length(min = "hiddenlink::MIN_SECRET_LEN"))]
+    #[validate(non_control_character(message = "Secret must not contain control characters"))]
+    #[validate(length(min = "hiddenlink::MIN_SECRET_LEN", message = "Secret is too short"))]
     secret: String,
 }
 

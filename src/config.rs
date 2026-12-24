@@ -23,6 +23,8 @@ pub struct Config {
     #[validate(nested)]
     #[validate(length(min = 1))]
     pub transports: Vec<TransportSpec>,
+
+    #[validate(nested)]
     pub crawler: Option<CrawlerConfig>,
 
     pub metrics_bind_address: Option<SocketAddr>,

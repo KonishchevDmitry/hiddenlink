@@ -9,13 +9,12 @@ use log::{debug, warn};
 use rustls::{RootCertStore, ServerConfig};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
 use serde::{Serialize, Deserialize};
-use validator::Validate;
 use x509_parser::extensions::{ParsedExtension, GeneralName};
 use x509_parser::nom::AsBytes;
 
 use crate::core::GenericResult;
 
-#[derive(Serialize, Deserialize, Validate)]
+#[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TlsDomainConfig {
     cert: PathBuf,
