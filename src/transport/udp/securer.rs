@@ -239,12 +239,13 @@ mod test {
 
         for byte_pos in 0..encrypted.len() {
             for bit in 0..8 {
-                let mask = 1 << bit;
+                let mut intact = encrypted.clone();
 
-                let mut encrypted = encrypted.clone();
-                encrypted[byte_pos] ^= mask;
+                let mut corrupted = intact.clone();
+                corrupted[byte_pos] ^= 1 << bit;
+                assert_matches!(server.decrypt(&mut corrupted), Err(DecryptError::InvalidPayload));
 
-                assert_matches!(server.decrypt(&mut buf), Err(DecryptError::InvalidPayload));
+                assert_eq!(server.decrypt(&mut intact).unwrap(), message);
             }
         }
     }
