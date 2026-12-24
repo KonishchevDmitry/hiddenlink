@@ -25,7 +25,7 @@ use reqwest::{Client, StatusCode};
 use rustls::pki_types::DnsName;
 use serde::Deserialize;
 use tokio::time::{self, Duration};
-use url::Url;
+use url::{Position, Url};
 use validator::Validate;
 
 use crate::core::GenericResult;
@@ -75,8 +75,9 @@ impl Crawler {
             base.set_host(Some(domain.as_ref())).ok()
         }).ok_or_else(|| format!("Invalid domain name: {:?}", config.domain))?;
 
-        let sitemap = base.join(&config.sitemap_path).map_err(|_| format!(
-            "Invalid sitemap path: {:?}", config.sitemap_path))?;
+        let sitemap = base.join(&config.sitemap_path).ok().filter(|sitemap| {
+            sitemap[Position::BeforePath..Position::AfterQuery] == config.sitemap_path
+        }).ok_or_else(|| format!("Invalid sitemap path: {:?}", config.sitemap_path))?;
 
         let temporal_unavailability_duration = Duration::from_hours(1);
         let max_crawling_iteration_duration = config.max_delay / 2 * Self::MAX_RESOURCES_PER_ITERATION as u32;
