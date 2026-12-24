@@ -253,7 +253,10 @@ impl<C: AsyncWriteExt + Send + Sync + Unpin + 'static> PacketWriter<C> {
                 return Err!("Connection is closed");
             }
 
-            connection.socket.write_all(packet).await.inspect_err(|e| {
+            async {
+                connection.socket.write_all(packet).await?;
+                connection.socket.flush().await
+            }.await.inspect_err(|e| {
                 let _ = connection.error_sender.take().unwrap().send(format!("The connection is broken: {e}"));
                 self.stat.on_packet_dropped();
             })?;

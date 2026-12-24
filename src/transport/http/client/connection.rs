@@ -162,6 +162,7 @@ impl Connection {
         request.extend(fake_http_request);
         request.put_slice(hiddenlink::HEADER_SUFFIX);
         connection.write_all(&request).await?;
+        connection.flush().await?;
 
         let mut fake_http_response_size: [u8; 2] = [0; 2];
         connection.read_exact(&mut fake_http_response_size).await?;

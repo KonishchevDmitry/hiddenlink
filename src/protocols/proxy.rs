@@ -128,8 +128,10 @@ async fn proxy_connection<R, W>(preread_data: Option<Bytes>, reader: R, writer: 
     tokio::pin!(writer);
 
     if let Some(mut preread_data) = preread_data {
-        writer.write_all_buf(&mut preread_data).await.map_err(|e| format!(
-            "Unable to send preread data: {}", e))?;
+        async {
+            writer.write_all_buf(&mut preread_data).await?;
+            writer.flush().await
+        }.await.map_err(|e| format!("Unable to send preread data: {e}"))?;
     }
 
     tokio::io::copy(&mut reader, &mut writer).await?;

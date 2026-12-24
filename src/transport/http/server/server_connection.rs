@@ -308,6 +308,7 @@ impl ServerConnection {
         response.extend(fake_http_response);
         response.put_slice(hiddenlink::HEADER_SUFFIX);
         connection.write_all(&response).await?;
+        connection.flush().await?;
 
         let tcp_connection = connection.get_ref().0;
         pre_configure_hiddenlink_socket(tcp_connection)
