@@ -105,7 +105,7 @@ impl UdpTransport {
         loop {
             let size = match self.socket.recv_from(&mut buf).await {
                 Ok((size, peer_address)) => {
-                    if self.securer.is_some() && peer_address != self.peer_address {
+                    if peer_address != self.peer_address {
                         trace!("[{}] Drop message from unknown peer ({peer_address}).", self.name);
                         continue;
                     }
