@@ -1,9 +1,7 @@
-#!/usr/bin/env bash
+#!/usr/bin/env -S bash -eu
 #
 # Bumps package version
 #
-
-set -eu
 
 if [ $# -ne 1 ]; then
     echo "Usage: $0 level" >&2
@@ -11,4 +9,8 @@ if [ $# -ne 1 ]; then
 fi
 
 command -v cargo-release > /dev/null || cargo install cargo-release
-cargo release --execute "$@"
+
+(
+    source "$(dirname "$0")/devel/configure-build-target"
+    cargo release --execute "$@"
+)

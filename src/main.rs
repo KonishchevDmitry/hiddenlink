@@ -1,6 +1,5 @@
 #[macro_use] mod core;
 
-mod bindings;
 mod cli;
 mod config;
 mod constants;

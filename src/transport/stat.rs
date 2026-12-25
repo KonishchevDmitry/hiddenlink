@@ -1,6 +1,7 @@
 use std::os::fd::AsFd;
 
 use itertools::Itertools;
+use linux_raw_sys::net::tcp_ca_state::*;
 use log::error;
 use prometheus_client::{
 	metrics::counter::{Counter, ConstCounter},
@@ -8,7 +9,6 @@ use prometheus_client::{
 	encoding::DescriptorEncoder,
 };
 
-use crate::bindings;
 use crate::metrics;
 use crate::util;
 
@@ -85,12 +85,12 @@ impl TransportConnectionStat {
     pub fn collect_tcp_socket<F: AsFd>(&self, encoder: &mut DescriptorEncoder, fd: &F) -> std::fmt::Result {
         match util::get_tcp_info(fd) {
             Ok(info) => {
-                let state = match info.tcpi_ca_state.into() {
-                    bindings::tcp_ca_state_TCP_CA_Open => "ok",
-                    bindings::tcp_ca_state_TCP_CA_Disorder => "disorder",
-                    bindings::tcp_ca_state_TCP_CA_CWR => "congestion-window-reduction",
-                    bindings::tcp_ca_state_TCP_CA_Recovery => "fast-recovery",
-                    bindings::tcp_ca_state_TCP_CA_Loss => "loss-recovery",
+                let state = match info.tcpi_ca_state {
+                    state if state == TCP_CA_Open as u8 => "ok",
+                    state if state == TCP_CA_Disorder as u8 => "disorder",
+                    state if state == TCP_CA_CWR as u8 => "congestion-window-reduction",
+                    state if state == TCP_CA_Recovery as u8 => "fast-recovery",
+                    state if state == TCP_CA_Loss as u8 => "loss-recovery",
                     _ => "unknown",
                 };
 

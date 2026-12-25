@@ -1,9 +1,9 @@
-#!/usr/bin/env bash
+#!/usr/bin/env -S bash -eu
 #
 # Run all checks and tests
 #
 
-set -eu
+source "$(dirname "$0")/devel/configure-build-target"
 
 echo "Running clippy checks..."
 for profile in dev release; do

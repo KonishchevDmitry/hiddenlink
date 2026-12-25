@@ -1,0 +1,10 @@
+export CARGO_BUILD_TARGET=x86_64-unknown-linux-musl
+
+if [ "$(uname)" = Darwin ]; then
+    _build_gcc=x86_64-linux-musl-gcc
+    _build_gcc_sysroot="$("$_build_gcc" -print-sysroot)"
+
+    export BINDGEN_EXTRA_CLANG_ARGS_x86_64_unknown_linux_musl="--sysroot=$_build_gcc_sysroot"
+    export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER="$_build_gcc"
+    export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUNNER="${CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUNNER:-orb}"
+fi
