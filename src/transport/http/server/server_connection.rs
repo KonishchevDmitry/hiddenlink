@@ -183,6 +183,7 @@ impl ServerConnection {
                 self.route_to_trojan_upstream(preread_data.freeze(), connection)
             },
 
+            // FIXME(konishchev): Monitor probing
             None => self.route_to_http_upstream(preread_data.freeze(), connection, domain, negotiated_protocol),
         }
     }

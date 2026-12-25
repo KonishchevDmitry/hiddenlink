@@ -1401,6 +1401,7 @@ dependencies = [
  "shadowsocks-crypto",
  "socket2",
  "strum",
+ "subtle",
  "tendril",
  "thiserror",
  "tokio",

@@ -1,5 +1,6 @@
-use bytes::BytesMut;
+use bytes::{BufMut, BytesMut, buf::Limit};
 use serde::{Serialize, Deserialize};
+use subtle::ConstantTimeEq;
 use tokio::io::AsyncReadExt;
 use tokio::net::TcpStream;
 use tokio_rustls::server::TlsStream;
@@ -31,11 +32,11 @@ pub struct HiddenlinkConfig {
 }
 
 impl UpstreamsConfig {
-    pub fn as_routing_rules(&self) -> Vec<TunnelProtocolSpec> {
+    pub fn as_routing_rules(&self) -> GenericResult<Vec<TunnelProtocolSpec>> {
         let mut routing_rules = vec![TunnelProtocolSpec {
             protocol: TunnelProtocol::Hiddenlink,
             header: hiddenlink::encode_secret_for_http1(&self.hiddenlink.secret),
-            extra_capacity: Some(hiddenlink::STATIC_HEADER_SIZE),
+            extra_capacity: hiddenlink::STATIC_HEADER_SIZE,
         }];
 
         if let Some(trojan) = self.trojan.as_ref() {
@@ -43,12 +44,18 @@ impl UpstreamsConfig {
                 TunnelProtocolSpec {
                     protocol: TunnelProtocol::Trojan,
                     header: trojan::get_header(password).into_bytes(),
-                    extra_capacity: None,
+                    extra_capacity: 0,
                 }
             }));
         }
 
-        routing_rules
+        for rule in &routing_rules {
+            if rule.header.iter().position(|&b| b == PROTOCOL_HEADER_END_MARKER) != Some(rule.header.len() - 1) {
+                return Err!("Got an unexpected tunnel protocol spec")
+            }
+        }
+
+        Ok(routing_rules)
     }
 }
 
@@ -61,49 +68,66 @@ pub enum TunnelProtocol {
 pub struct TunnelProtocolSpec {
     protocol: TunnelProtocol,
     header: Vec<u8>,
-    extra_capacity: Option<usize>,
+    extra_capacity: usize,
 }
 
+// New line character is a safe delimiter which is reliable for HTTP/1.X and even for HTTP/2
+const PROTOCOL_HEADER_END_MARKER: u8 = b'\n';
+
 pub struct Router<'a> {
-    buf: BytesMut,
+    buf: Limit<BytesMut>,
     specs: &'a Vec<TunnelProtocolSpec>,
 }
 
 impl<'a> Router<'a> {
     pub fn new(specs: &'a Vec<TunnelProtocolSpec>) -> Router<'a> {
         let buf_size = specs.iter().map(|spec| {
-            spec.header.len() + spec.extra_capacity.unwrap_or(0)
+            spec.header.len() + spec.extra_capacity
         }).max().unwrap_or(0);
 
         Router {
-            buf: BytesMut::with_capacity(buf_size),
+            buf: BytesMut::with_capacity(buf_size).limit(buf_size),
             specs,
         }
     }
 
+    // The best strategy here in terms of cloaking is to do an early return on first non-matching byte (or ideally even
+    // mirror all of them to the upstream) – to be able to simulate the real nginx behavior (it parses the request in
+    // state machine and immediately returns an HTTP error – for example when you just started to type an invalid method
+    // name), but it's very insecure because in this case an attacker can guess our secret symbol by symbol via various
+    // other signals like a difference in request deadlines on our and upstream side with M x N (not M ** N) complexity,
+    // which is completely achievable.
+    //
+    // So we mustn't do the routing decision at least until we read all the secret. This reveals us as a some reverse
+    // proxy over nginx (which is actually not that bad) and we have two options here:
+    // 1. Always read the whole first line until \n or EOF.
+    // 2. Always read up to max secret length or \n or EOF.
+    //
+    // The first one is better because it doesn't reveal secret length, but the second one is simpler. Since secret
+    // length doesn't give anything to the attacker in our case, we use the second one.
     pub async fn route(mut self, connection: &mut TlsStream<TcpStream>) -> GenericResult<(Option<(TunnelProtocol, usize)>, BytesMut)> {
         loop {
+            let old_size = self.buf.get_ref().len();
             if connection.read_buf(&mut self.buf).await? == 0 {
-                return Ok((None, self.buf));
+                return Ok((None, self.buf.into_inner()));
             }
 
-            let mut partial_match = false;
+            let buf = self.buf.get_ref();
+            let Some(line_size) = buf[old_size..].iter()
+                .position(|&b| b == PROTOCOL_HEADER_END_MARKER)
+                .map(|index| old_size + index + 1)
+            else {
+                continue;
+            };
 
             for spec in self.specs {
                 let header_size = spec.header.len();
-                let size = std::cmp::min(self.buf.len(), header_size);
-
-                if self.buf[..size] == spec.header[..size] {
-                    if size == header_size {
-                        return Ok((Some((spec.protocol, header_size)), self.buf));
-                    }
-                    partial_match = true;
+                if line_size == header_size && buf[..line_size].ct_eq(&spec.header).into() {
+                    return Ok((Some((spec.protocol, header_size)), self.buf.into_inner()));
                 }
             }
 
-            if !partial_match {
-                return Ok((None, self.buf));
-            }
+            return Ok((None, self.buf.into_inner()));
         }
     }
 }

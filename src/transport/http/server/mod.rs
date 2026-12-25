@@ -87,7 +87,7 @@ impl HttpServerTransport {
             labels,
 
             domains,
-            routing_rules: Arc::new(config.upstreams.as_routing_rules()),
+            routing_rules: Arc::new(config.upstreams.as_routing_rules()?),
 
             upstreams: Arc::new(config.upstreams.clone()),
             tls_client_config,

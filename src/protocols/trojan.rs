@@ -24,5 +24,5 @@ fn validate_passwords(passwords: &[String]) -> Result<(), ValidationError> {
 }
 
 pub fn get_header(password: &str) -> String {
-    hex::encode(Sha224::digest(password))
+    format!("{}\r\n", hex::encode(Sha224::digest(password)))
 }
