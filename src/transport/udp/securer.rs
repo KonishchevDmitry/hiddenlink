@@ -67,10 +67,7 @@ impl UdpConnectionSecurer {
         buf.put_u32(timestamp);
         buf.put_u32(packet_id);
         buf.put_slice(payload);
-
-        unsafe {
-            buf.advance_mut(tag_size);
-        }
+        buf.put_bytes(0, tag_size);
 
         // The header is encrypted with AES-ECB and payload with AES-GCM
 

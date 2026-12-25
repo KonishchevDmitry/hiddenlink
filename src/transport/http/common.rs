@@ -47,8 +47,7 @@ impl<C: AsyncReadExt + Unpin> PacketReader<C> {
 
         // Since TLS connection is already buffered, we don't use any BytesMut features like BytesMut::advance() and use
         // it as a simplest buffer to avoid extra copying.
-        let mut buf = BytesMut::with_capacity(max_packet_size);
-        unsafe { buf.set_len(max_packet_size); }
+        let buf = BytesMut::zeroed(max_packet_size);
 
         let preread_data = if preread_data.is_empty() {
             None

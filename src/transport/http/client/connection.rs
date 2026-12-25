@@ -168,8 +168,8 @@ impl Connection {
         connection.read_exact(&mut fake_http_response_size).await?;
         let response_size: usize = usize::from(u16::from_be_bytes(fake_http_response_size)) + hiddenlink::HEADER_SUFFIX.len();
 
-        let mut response = BytesMut::with_capacity(response_size);
-        unsafe { response.advance_mut(response_size); }
+        let mut response = request;
+        response.resize(response_size, 0);
         connection.read_exact(&mut response).await?;
 
         if !response.ends_with(hiddenlink::HEADER_SUFFIX) {
