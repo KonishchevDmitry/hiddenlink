@@ -134,9 +134,9 @@ impl<'a> Router<'a> {
                 }
             }
 
-            if trojan::matches(&buf) {
+            if trojan::matches(buf) {
                 self.auth_failures.trojan.inc();
-            } else if hiddenlink::matches(&buf) {
+            } else if hiddenlink::matches(buf) {
                 self.auth_failures.hiddenlink.inc();
             }
 

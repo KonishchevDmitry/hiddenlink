@@ -64,7 +64,6 @@ tokio-rustls = "0.26.6"
 tokio-tun = "1.0.0"
 tower-http = { version = "0.7", features = ["compression-full"] }
 url = { version = "2.5.8", features = ["serde"] }
-urlencoding = "2.1.3"
 validator = { version = "0.21.0", features = ["derive"] }
 x509-parser = "0.18.1"
 
