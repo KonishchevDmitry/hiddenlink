@@ -7,6 +7,7 @@ use prometheus_client::{
 };
 
 pub const TRANSPORT_LABEL: &str = "transport";
+pub const PROTOCOL_LABEL: &str = "protocol";
 pub const CONNECTION_LABEL: &str = "connection";
 
 pub type TransportLabels = [(&'static str, String); 1];

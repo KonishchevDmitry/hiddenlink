@@ -1,4 +1,8 @@
+use std::sync::Arc;
+
 use bytes::{BufMut, BytesMut, buf::Limit};
+use prometheus_client::metrics::counter::Counter;
+use prometheus_client::metrics::family::Family;
 use serde::{Serialize, Deserialize};
 use subtle::ConstantTimeEq;
 use tokio::io::AsyncReadExt;
@@ -7,6 +11,7 @@ use tokio_rustls::server::TlsStream;
 use validator::Validate;
 
 use crate::core::GenericResult;
+use crate::metrics;
 use crate::protocols::{self, hiddenlink};
 use crate::protocols::http::HttpUpstreamConfig;
 use crate::protocols::trojan::{self, TrojanConfig};
@@ -35,7 +40,7 @@ impl UpstreamsConfig {
     pub fn as_routing_rules(&self) -> GenericResult<Vec<TunnelProtocolSpec>> {
         let mut routing_rules = vec![TunnelProtocolSpec {
             protocol: TunnelProtocol::Hiddenlink,
-            header: hiddenlink::encode_secret_for_http1(&self.hiddenlink.secret),
+            header: hiddenlink::get_secret_header(&self.hiddenlink.secret),
             extra_capacity: hiddenlink::STATIC_HEADER_SIZE,
         }];
 
@@ -43,7 +48,7 @@ impl UpstreamsConfig {
             routing_rules.extend(trojan.passwords.iter().map(|password| {
                 TunnelProtocolSpec {
                     protocol: TunnelProtocol::Trojan,
-                    header: trojan::get_header(password).into_bytes(),
+                    header: trojan::get_secret_header(password),
                     extra_capacity: 0,
                 }
             }));
@@ -77,10 +82,11 @@ const PROTOCOL_HEADER_END_MARKER: u8 = b'\n';
 pub struct Router<'a> {
     buf: Limit<BytesMut>,
     specs: &'a Vec<TunnelProtocolSpec>,
+    auth_failures: Arc<AuthenticationFailures>,
 }
 
 impl<'a> Router<'a> {
-    pub fn new(specs: &'a Vec<TunnelProtocolSpec>) -> Router<'a> {
+    pub fn new(specs: &'a Vec<TunnelProtocolSpec>, auth_failures: Arc<AuthenticationFailures>) -> Router<'a> {
         let buf_size = specs.iter().map(|spec| {
             spec.header.len() + spec.extra_capacity
         }).max().unwrap_or(0);
@@ -88,6 +94,7 @@ impl<'a> Router<'a> {
         Router {
             buf: BytesMut::with_capacity(buf_size).limit(buf_size),
             specs,
+            auth_failures,
         }
     }
 
@@ -127,7 +134,35 @@ impl<'a> Router<'a> {
                 }
             }
 
+            if trojan::matches(&buf) {
+                self.auth_failures.trojan.inc();
+            } else if hiddenlink::matches(&buf) {
+                self.auth_failures.hiddenlink.inc();
+            }
+
             return Ok((None, self.buf.into_inner()));
+        }
+    }
+}
+
+pub struct AuthenticationFailures {
+    pub family: Family<[(&'static str, String); 2], Counter>,
+    hiddenlink: Counter,
+    trojan: Counter,
+}
+
+impl AuthenticationFailures {
+    pub fn new(transport: &str) -> AuthenticationFailures {
+        let family = Family::default();
+        let counter = |protocol: &str| family.get_or_create_owned(&[
+            (metrics::TRANSPORT_LABEL, transport.to_owned()),
+            (metrics::PROTOCOL_LABEL, protocol.to_owned()),
+        ]);
+
+        AuthenticationFailures {
+            hiddenlink: counter("hiddenlink"),
+            trojan: counter("trojan"),
+            family,
         }
     }
 }

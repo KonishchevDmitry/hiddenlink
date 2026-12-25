@@ -23,7 +23,7 @@ use crate::protocols::proxy_protocol::ProxyProtocolHeader;
 use crate::protocols::tcp;
 use crate::transport::http::common::{ConnectionFlags, generate_random_payload, pre_configure_hiddenlink_socket,
     post_configure_hiddenlink_socket};
-use crate::transport::http::server::router::{Router, TunnelProtocol, TunnelProtocolSpec, UpstreamsConfig};
+use crate::transport::http::server::router::{AuthenticationFailures, Router, TunnelProtocol, TunnelProtocolSpec, UpstreamsConfig};
 use crate::transport::http::tls::TlsDomains;
 
 pub struct ServerConnection {
@@ -33,6 +33,7 @@ pub struct ServerConnection {
     local_addr: SocketAddr,
 
     domains: Arc<TlsDomains>,
+    auth_failures: Arc<AuthenticationFailures>,
     routing_rules: Arc<Vec<TunnelProtocolSpec>>,
 
     upstreams: Arc<UpstreamsConfig>,
@@ -41,7 +42,8 @@ pub struct ServerConnection {
 
 impl ServerConnection {
     pub fn new(
-        peer_addr: SocketAddr, local_addr: SocketAddr, domains: Arc<TlsDomains>, routing_rules: Arc<Vec<TunnelProtocolSpec>>,
+        peer_addr: SocketAddr, local_addr: SocketAddr, domains: Arc<TlsDomains>,
+        auth_failures: Arc<AuthenticationFailures>, routing_rules: Arc<Vec<TunnelProtocolSpec>>,
         upstreams: Arc<UpstreamsConfig>, tls_client_config: Arc<ClientConfig>,
     ) -> ServerConnection {
         ServerConnection {
@@ -51,6 +53,7 @@ impl ServerConnection {
             local_addr,
 
             domains,
+            auth_failures,
             routing_rules,
 
             upstreams,
@@ -173,7 +176,8 @@ impl ServerConnection {
             return self.route_to_http_upstream(Bytes::new(), connection, domain, negotiated_protocol);
         }
 
-        let (protocol, preread_data) = Router::new(&self.routing_rules).route(&mut connection).await?;
+        let (protocol, preread_data) = Router::new(&self.routing_rules, self.auth_failures.clone())
+            .route(&mut connection).await?;
 
         match protocol {
             Some((TunnelProtocol::Hiddenlink, header_size)) => {
@@ -185,7 +189,6 @@ impl ServerConnection {
                 self.route_to_trojan_upstream(preread_data.freeze(), connection)
             },
 
-            // FIXME(konishchev): Monitor probing
             None => self.route_to_http_upstream(preread_data.freeze(), connection, domain, negotiated_protocol),
         }
     }

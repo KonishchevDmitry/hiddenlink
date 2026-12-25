@@ -76,7 +76,7 @@ impl HttpClientTransport {
         flags.set(ConnectionFlags::INGRESS, config.ingress);
         flags.set(ConnectionFlags::EGRESS, config.egress);
 
-        let secret = hiddenlink::encode_secret_for_http1(&config.secret);
+        let secret = hiddenlink::get_secret_header(&config.secret);
 
         let min_ttl = config.connection_min_ttl.unwrap_or(Duration::from_secs(1));
         if min_ttl < Duration::from_secs(1) {

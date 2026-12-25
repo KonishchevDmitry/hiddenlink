@@ -24,7 +24,7 @@ use crate::metrics::{self, TransportLabels};
 use crate::transport::{Transport, TransportDirection, MeteredTransport};
 use crate::transport::connections::TransportConnections;
 use crate::transport::http::server::hiddenlink_connection::HiddenlinkConnection;
-use crate::transport::http::server::router::{TunnelProtocolSpec, UpstreamsConfig};
+use crate::transport::http::server::router::{AuthenticationFailures, TunnelProtocolSpec, UpstreamsConfig};
 use crate::transport::http::server::server_connection::ServerConnection;
 use crate::transport::http::tls::{self, TlsDomains, TlsDomainConfig};
 use crate::transport::stat::TransportConnectionStat;
@@ -48,6 +48,7 @@ pub struct HttpServerTransport {
     labels: TransportLabels,
 
     domains: Arc<TlsDomains>,
+    auth_failures: Arc<AuthenticationFailures>,
     routing_rules: Arc<Vec<TunnelProtocolSpec>>,
 
     upstreams: Arc<UpstreamsConfig>,
@@ -87,6 +88,7 @@ impl HttpServerTransport {
             labels,
 
             domains,
+            auth_failures: Arc::new(AuthenticationFailures::new(name)),
             routing_rules: Arc::new(config.upstreams.as_routing_rules()?),
 
             upstreams: Arc::new(config.upstreams.clone()),
@@ -140,8 +142,8 @@ impl HttpServerTransport {
             let proxied_connections = self.proxied_connections_count.clone();
 
             let server_connection = ServerConnection::new(
-                peer_addr, local_addr, self.domains.clone(), self.routing_rules.clone(), self.upstreams.clone(),
-                self.tls_client_config.clone());
+                peer_addr, local_addr, self.domains.clone(), self.auth_failures.clone(), self.routing_rules.clone(),
+                self.upstreams.clone(), self.tls_client_config.clone());
 
             proxied_connections.inc();
             tokio::spawn(async move {
@@ -203,6 +205,10 @@ impl Transport for HttpServerTransport {
         metrics::collect_metric(
             encoder, "open_proxied_connections", "The number of currently open proxied connections",
             self.proxied_connections_count.as_ref())?;
+
+        metrics::collect_metric(
+            encoder, "authentication_failures", "Tunnel authentication failures",
+            &self.auth_failures.family)?;
 
         let (connections, stats) = {
             let connections = self.connections.lock().unwrap();
