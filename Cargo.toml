@@ -25,8 +25,8 @@ async-trait = "0.1.92"
 axum = "0.8.9"
 base64 = "0.23.1"
 bitflags = "2.13.2"
-bytes = "1.12.1"
-clap = "4.6.8"
+bytes = "1.12.2"
+clap = "4.6.10"
 const_format = "0.2.37"
 easy-logging = "1.1.0"
 hex = "0.4.3"
@@ -34,8 +34,8 @@ host-port-pair = "0.2.3"
 html5ever = "0.40.1"
 humansize = "2.1.3"
 humantime-serde = "1.1.1"
-itertools = "0.15.0"
-libc = "0.2.191"
+itertools = "0.16.0"
+libc = "0.2.192"
 log = "0.4.35"
 mime = "0.3.18"
 mini-moka = "0.10.3"
@@ -43,37 +43,37 @@ nix = { version = "0.32.0", features = ["ioctl", "resource", "socket"] }
 num = "0.4.3"
 pktparse = "0.7.1"
 prometheus-client = "0.26.0"
-quick-xml = { version = "0.42.0", features = ["serialize"] }
-rand = "0.10.4"
+quick-xml = { version = "0.43.0", features = ["serialize"] }
+rand = "0.10.5"
 reqwest = { version = "0.13.5", features = ["brotli", "deflate", "gzip", "hickory-dns", "native-tls-vendored", "zstd"] }
-rustls = "0.23.46"
+rustls = "0.23.49"
 rustls-native-certs = "0.8.5"
 rustls-pemfile = "2.2.0"
 scraper = "0.29.0"
-serde = { version = "1.0.229", features = ["derive"] }
+serde = { version = "1.0.230", features = ["derive"] }
 serde_yaml = "0.9.34"
-sha2 = "0.11.1"
+sha2 = "0.11.3"
 shadowsocks-crypto = { version = "0.8.0", features = ["v2"] }
-socket2 = "0.6.5"
+socket2 = "0.6.7"
 strum = { version = "0.28", features = ["derive"] }
 subtle = "2.6.1"
 tendril = "0.5.1"
-thiserror = "2.0.21"
-tokio = { version = "1.54", features = ["io-util", "macros", "rt", "rt-multi-thread", "sync", "time"] }
+thiserror = "2.0.24"
+tokio = { version = "1.55", features = ["io-util", "macros", "rt", "rt-multi-thread", "sync", "time"] }
 tokio-rustls = "0.26.6"
 tokio-tun = "1.0.0"
 tower-http = { version = "0.7", features = ["compression-full"] }
-url = { version = "2.5.8", features = ["serde"] }
+url = { version = "2.5.9", features = ["serde"] }
 validator = { version = "0.21.0", features = ["derive"] }
 x509-parser = "0.18.1"
 
 [target.'cfg(target_env = "musl")'.dependencies]
-aws-lc-rs = { version = "1.19.0", features = ["bindgen"] }
+aws-lc-rs = { version = "1.20.0", features = ["bindgen"] }
 
 [build-dependencies]
 bindgen = "0.73.2"
 
 [dev-dependencies]
 matches = "0.1.10"
-rstest = "0.28.0"
+rstest = "0.29.1"
 shadowsocks = { version = "1.25.0", features = ["aead-cipher-2022"] }

@@ -64,13 +64,7 @@ impl HttpServerTransport {
     pub async fn new(name: &str, config: &HttpServerTransportConfig, tunnel: Arc<Tunnel>) -> GenericResult<Arc<dyn MeteredTransport>> {
         let labels = metrics::transport_labels(name);
         let domains = Arc::new(TlsDomains::new(&config.default_domain, &config.additional_domains)?);
-
-        let roots = tls::load_roots().map_err(|e| format!(
-            "Failed to load root certificates: {e}"))?;
-
-        let tls_client_config = Arc::new(ClientConfig::builder()
-            .with_root_certificates(roots)
-            .with_no_client_auth());
+        let tls_client_config = tls::new_client_config()?;
 
         let (max_open_files, _hard_limit) = nix::sys::resource::getrlimit(Resource::RLIMIT_NOFILE).map_err(|e| format!(
             "Failed to obtain max open files limit: {e}"))?;

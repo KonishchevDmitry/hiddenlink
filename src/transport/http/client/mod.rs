@@ -7,7 +7,6 @@ use async_trait::async_trait;
 use host_port_pair::{HostPortPair, Host};
 use log::trace;
 use prometheus_client::encoding::DescriptorEncoder;
-use rustls::ClientConfig;
 use rustls::pki_types::DnsName;
 use serde::{Serialize, Deserialize};
 use tokio::time::Duration;
@@ -94,17 +93,10 @@ impl HttpClientTransport {
             Ok(DnsName::try_from(domain.to_owned())?)
         }).map_err(|e| format!("Invalid endpoint {:?}: {e}", config.endpoint))?;
 
-        let roots = tls::load_roots().map_err(|e| format!(
-            "Failed to load root certificates: {}", e))?;
-
-        let client_config = Arc::new(ClientConfig::builder()
-            .with_root_certificates(roots)
-            .with_no_client_auth());
-
         let connection_config = Arc::new(ConnectionConfig {
             endpoint: config.endpoint.clone(),
             domain,
-            client_config,
+            client_config: tls::new_client_config()?,
             flags,
             secret,
             min_ttl,

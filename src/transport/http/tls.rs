@@ -2,17 +2,22 @@ use std::fmt::Write;
 use std::fs::File;
 use std::io::BufReader;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use itertools::Itertools;
 use log::{debug, warn};
-use rustls::{RootCertStore, ServerConfig};
+use rustls::{ClientConfig, RootCertStore, ServerConfig};
+use rustls::crypto::{CryptoProvider, aws_lc_rs};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
 use serde::{Serialize, Deserialize};
 use x509_parser::extensions::{ParsedExtension, GeneralName};
 use x509_parser::nom::AsBytes;
 
 use crate::core::GenericResult;
+
+static CRYPTO_PROVIDER: LazyLock<Arc<CryptoProvider>> = LazyLock::new(|| {
+    Arc::new(aws_lc_rs::default_provider())
+});
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -66,7 +71,7 @@ pub struct TlsDomain {
 
 impl TlsDomain {
     fn new(cert_path: &Path, key_path: &Path) -> GenericResult<TlsDomain> {
-        let (domains, config) = load_certs(cert_path, key_path)?;
+        let (domains, config) = new_server_config(cert_path, key_path)?;
         Ok(TlsDomain {domains, config})
     }
 
@@ -99,7 +104,37 @@ fn match_domains(base: &str, domain: &str) -> bool {
     false
 }
 
-pub fn load_roots() -> GenericResult<RootCertStore> {
+pub fn new_client_config() -> GenericResult<Arc<ClientConfig>> {
+    let roots = load_roots().map_err(|e| format!(
+        "Failed to load root certificates: {e}"))?;
+
+    let config = ClientConfig::builder_with_provider(CRYPTO_PROVIDER.clone())
+        .with_safe_default_protocol_versions().map_err(|e| format!(
+            "Failed to initialize crypto library: {e}"))?
+        .with_root_certificates(roots)
+        .with_no_client_auth();
+
+    Ok(Arc::new(config))
+}
+
+fn new_server_config(cert_path: &Path, key_path: &Path) -> GenericResult<(Vec<String>, Arc<ServerConfig>)> {
+    let (domains, certs) = load_cert(cert_path).map_err(|e| format!(
+        "Failed to load certificate {cert_path:?}: {e}"))?;
+
+    let key = load_key(key_path).map_err(|e| format!(
+        "Failed to load private key {key_path:?}: {e}"))?;
+
+    let config = ServerConfig::builder_with_provider(CRYPTO_PROVIDER.clone())
+        .with_safe_default_protocol_versions().map_err(|e| format!(
+            "Failed to initialize crypto library: {e}"))?
+        .with_no_client_auth()
+        .with_single_cert(certs, key).map_err(|e| format!(
+            "Failed to load private key: {e}"))?;
+
+    Ok((domains, Arc::new(config)))
+}
+
+fn load_roots() -> GenericResult<RootCertStore> {
     let native_certs = rustls_native_certs::load_native_certs();
 
     if !native_certs.errors.is_empty() {
@@ -116,21 +151,6 @@ pub fn load_roots() -> GenericResult<RootCertStore> {
     }
 
     Ok(roots)
-}
-
-fn load_certs(cert_path: &Path, key_path: &Path) -> GenericResult<(Vec<String>, Arc<ServerConfig>)> {
-    let (domains, certs) = load_cert(cert_path).map_err(|e| format!(
-        "Failed to load certificate {:?}: {}", cert_path, e))?;
-
-    let key = load_key(key_path).map_err(|e| format!(
-        "Failed to load private key {:?}: {}", key_path, e))?;
-
-    let config = Arc::new(ServerConfig::builder()
-        .with_no_client_auth()
-        .with_single_cert(certs, key)
-        .map_err(|e| format!("Failed to load private key: {}", e))?);
-
-    Ok((domains, config))
 }
 
 fn load_cert(path: &Path) -> GenericResult<(Vec<String>, Vec<CertificateDer<'static>>)> {
