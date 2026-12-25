@@ -7,7 +7,7 @@ use tokio_rustls::server::TlsStream;
 use validator::Validate;
 
 use crate::core::GenericResult;
-use crate::protocols::hiddenlink;
+use crate::protocols::{self, hiddenlink};
 use crate::protocols::http::HttpUpstreamConfig;
 use crate::protocols::trojan::{self, TrojanConfig};
 
@@ -27,7 +27,7 @@ pub struct UpstreamsConfig {
 #[serde(deny_unknown_fields)]
 pub struct HiddenlinkConfig {
     #[validate(non_control_character(message = "Secret must not contain control characters"))]
-    #[validate(length(min = "hiddenlink::MIN_SECRET_LEN", message = "Secret is too short"))]
+    #[validate(length(min = "protocols::MIN_SECRET_LEN", message = "Secret is too short"))]
     secret: String,
 }
 

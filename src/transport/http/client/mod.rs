@@ -14,8 +14,8 @@ use tokio::time::Duration;
 use validator::Validate;
 
 use crate::core::{GenericResult, GenericError, EmptyResult};
-use crate::metrics::{TransportLabels, self};
-use crate::protocols::hiddenlink;
+use crate::metrics::{self, TransportLabels};
+use crate::protocols::{self, hiddenlink};
 use crate::transport::{Transport, TransportDirection, MeteredTransport};
 use crate::transport::connections::TransportConnections;
 use crate::transport::http::client::connection::{Connection, ConnectionConfig};
@@ -30,7 +30,7 @@ pub struct HttpClientTransportConfig {
     endpoint: String,
 
     #[validate(non_control_character(message = "Secret must not contain control characters"))]
-    #[validate(length(min = "hiddenlink::MIN_SECRET_LEN", message = "Secret is too short"))]
+    #[validate(length(min = "protocols::MIN_SECRET_LEN", message = "Secret is too short"))]
     secret: String,
 
     #[serde(default="HttpClientTransportConfig::default_direction")]

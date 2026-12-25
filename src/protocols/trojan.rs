@@ -6,6 +6,8 @@ use serde::{Serialize, Deserialize};
 use sha2::{Sha224, Digest};
 use validator::{Validate, ValidationError};
 
+use crate::protocols;
+
 #[derive(Clone, Serialize, Deserialize, Validate)]
 #[serde(deny_unknown_fields)]
 pub struct TrojanConfig {
@@ -16,9 +18,11 @@ pub struct TrojanConfig {
 }
 
 fn validate_passwords(passwords: &[String]) -> Result<(), ValidationError> {
-    if passwords.iter().any(String::is_empty) {
-        return Err(ValidationError::new("empty_password").with_message(
-            "Passwords must not be empty".into()));
+    for password in passwords {
+        if password.len() < protocols::MIN_SECRET_LEN as usize {
+            return Err(ValidationError::new("short_password").with_message(
+                "Password is too short".into()));
+        }
     }
     Ok(())
 }
