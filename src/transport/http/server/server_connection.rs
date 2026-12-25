@@ -116,7 +116,9 @@ impl ServerConnection {
         // curl -v --http1.1 https://server.lan:4000/
         // curl -v --http2 https://server.lan:4000/
         if let Some(mut alpn) = client_hello.alpn() {
-            trace!("[{}] ALPN: {}.", self.name, client_hello.alpn().unwrap().map(String::from_utf8_lossy).join(", "));
+            trace!("[{}] ALPN: {}.", self.name, client_hello.alpn().unwrap().map(|alpn| {
+                format!("{:?}", String::from_utf8_lossy(alpn))
+            }).join(", "));
 
             if let Some(protocol) = alpn.find(|&protocol| {
                 protocol == http::ALPN_HTTP2 || protocol == http::ALPN_HTTP1
